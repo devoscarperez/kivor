@@ -89,11 +89,23 @@ Nunca bajar el texto de cuerpo de 15px — por debajo de eso se vuelve difícil 
 
 # 4. Espaciado y tamaños
 
-- Grilla base: múltiplos de **8px** para padding y márgenes (8, 16, 24, 32...).
-- Radio de esquina único en toda la app: **14px** (`--radius-default`, ya definido) para botones y tarjetas. No mezclar radios distintos entre componentes del mismo tipo.
-- Tamaño táctil mínimo: **44x44px** en cualquier elemento interactivo (botón, ítem de menú, ícono clickeable). Es el mínimo recomendado por Apple e inspirado en Material Design para no fallar el toque con el dedo.
-- Padding estándar de botón: `12px 20px`.
-- Padding estándar de tarjeta/sección: `16px`.
+Todo lo de esta sección ahora es variable en `theme.css`, no solo una convención escrita — se referencia por nombre, nunca con el número suelto.
+
+```
+--space-1: 8px     --space-4: 32px
+--space-2: 16px    --space-5: 40px
+--space-3: 24px    --space-6: 48px
+
+--radius-default: 14px
+--touch-target-min: 44px
+--control-padding-y: 12px
+--control-padding-x: 20px
+```
+
+- Grilla base: usar `--space-1` a `--space-6` para todo padding y margen. Prohibido escribir `8px`, `16px`, `24px` sueltos en un CSS nuevo — si falta un paso de la escala, se agrega una variable, no un número suelto.
+- Radio de esquina único en toda la app: `--radius-default`, para botones y tarjetas. No mezclar radios distintos entre componentes del mismo tipo.
+- Tamaño táctil mínimo: `--touch-target-min` en cualquier elemento interactivo (botón, ítem de menú, ícono clickeable). Es el mínimo recomendado por Apple e inspirado en Material Design para no fallar el toque con el dedo.
+- Padding estándar de botón e input: `--control-padding-y --control-padding-x`.
 
 ---
 

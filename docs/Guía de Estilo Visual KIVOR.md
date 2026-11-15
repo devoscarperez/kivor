@@ -99,23 +99,48 @@ Nunca bajar el texto de cuerpo de 15px — por debajo de eso se vuelve difícil 
 
 # 5. Componentes
 
+Cada componente define primero su especificación visual, y después su **tono y copy** — porque KIVOR es profesional y serio, pero le habla a una persona ocupada, no a un sistema. Cada texto de interfaz debería poder leerse en voz alta a alguien y sonar como una instrucción humana, no como una etiqueta de software.
+
 ### Botón primario
-Una sola acción principal por pantalla. Fondo `--color-primary`, texto blanco o negro según contraste, radio `--radius-default`, ancho completo en mobile (`width: 100%`) salvo que haya más de un botón en la misma fila.
+Una sola acción principal por pantalla. Fondo `--color-primary`, texto oscuro de alto contraste, radio `--radius-default`, ancho completo en mobile (`width: 100%`) salvo que haya más de un botón en la misma fila.
+
+**Tono y copy:** el texto nombra la acción concreta, nunca un verbo genérico sin contexto.
+- Correcto: "+ Nuevo Ticket", "Aplicar Filtro", "Cargar Ventas" (ya existen en KIVOR, son el estándar).
+- Incorrecto: "Guardar", "Confirmar", "Aceptar" — no dicen qué va a pasar.
+- Mientras la acción está en curso (llamada al servidor), el texto cambia para avisar que algo está pasando: "Guardando...", "Autenticando..." — nunca dejar el botón mudo mientras el usuario espera.
 
 ### Botón secundario
 Fondo neutro (`--color-surface` o transparente), borde `--color-border-default`, mismo radio y padding que el primario. Para acciones que no son la principal de la pantalla (ej. "Cancelar", "Volver").
 
+**Tono y copy:** "Cancelar" y "Volver" no son intercambiables — Cancelar implica que se descarta algo (un formulario, una carga), Volver implica solo navegar sin pérdida. Usar el que corresponde a lo que realmente pasa al tocarlo.
+
 ### Botón de peligro
 Fondo o texto `--color-error`. Solo para acciones destructivas (eliminar, cancelar venta). Nunca usar rojo para una acción que no sea destructiva.
+
+**Tono y copy:** si la acción es irreversible, el botón solo no alcanza — necesita una confirmación que explique la consecuencia, no un genérico "¿Seguro?".
+- Correcto: "¿Eliminar este ticket? No se puede deshacer." → botón de confirmación: "Eliminar ticket".
+- Incorrecto: "¿Confirmar?" → botón: "Sí" (no dice qué se confirma).
 
 ### Input
 Fondo `--color-input-background`, borde `--color-border-default`, borde `--color-border-focus` al enfocar, radio `--radius-default`, padding vertical suficiente para altura táctil de 44px.
 
+**Tono y copy:**
+- Placeholder: un ejemplo real del rubro, no una instrucción genérica. Ya lo hacemos bien: `"Ej: Shampoo 400ml"`, `"7800000000001"`.
+- Mensaje de error: nombra el campo, no solo señala el problema. Correcto: "Ingresá el monto del abono". Incorrecto: "Campo obligatorio".
+
 ### Tarjeta / Sección
 Fondo `--color-surface` sobre `--color-background`, radio `--radius-default`, `--shadow-soft` para profundidad sutil, padding 16px.
 
+**Tono y copy:** un estado vacío siempre guía hacia la acción, nunca solo constata la ausencia.
+- Correcto: "Todavía no registraste tickets hoy. Tocá '+ Nuevo Ticket' para empezar."
+- Incorrecto: "No hay tickets para los filtros seleccionados."
+
 ### Barra superior (topbar)
 Fija arriba, con: botón de volver (←) a la izquierda si la pantalla no es raíz, título centrado o alineado a la izquierda, acción contextual a la derecha si aplica (ej. ⟳ refrescar). Altura y tipografía consistentes en toda la app (ya existe un patrón bueno en `servicios-profesional.html`, se adopta como base).
+
+**Tono y copy:** el título describe la pantalla en términos del negocio, no en términos técnicos de sistema.
+- Correcto: "Mis Servicios de Hoy" (ya existe, es el estándar correcto).
+- Incorrecto: "Dashboard de Agenda", "Panel de Gestión".
 
 ---
 

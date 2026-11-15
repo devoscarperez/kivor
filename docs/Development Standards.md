@@ -98,6 +98,8 @@ api.js contains HTTP communication.
 
 Business rules remain in the backend.
 
+All visual decisions (colors, typography, spacing, menu/submenu pattern) must follow `docs/Guía de Estilo Visual KIVOR.md`. Mobile-first is mandatory: KIVOR is designed to work from a phone, not a desktop computer.
+
 ---
 
 # 5. Naming Conventions

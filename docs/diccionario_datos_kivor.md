@@ -3869,46 +3869,57 @@ GRANT ALL ON TABLE lindasylunaticas.product_subfamily TO adminboek;
 
 ### Tabla `lindasylunaticas.ticket`
 
+**Actualizado 2026-11-15: la documentación anterior estaba desactualizada** (nombres de columna con prefijo `ticket_` que ya no existen, tipo `int8`, y faltaban 7 columnas). Esta versión refleja el DDL real provisto directamente, no una introspección automática — las restricciones (PK/FK/CHECK) de más abajo son las que ya existían documentadas antes y se mantienen por continuidad de nombre, pero no fueron re-verificadas contra la base real en este update; confirmar antes de asumirlas como exactas.
+
 - Esquema: `lindasylunaticas`.
 - Nombre sin esquema: `ticket`.
-- Número de columnas: 6.
+- Número de columnas: 13.
 
 #### Columnas
 
 | Columna | Tipo original | Admite NULL | Valor por defecto / generación / reglas locales |
 |---|---|---|---|
-| `ticket_id` | `int8` | No | GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START 1 CACHE 1 NO CYCLE) NOT NULL |
+| `id` | `int4` | No | GENERATED ALWAYS AS IDENTITY( MINVALUE 0 NO MAXVALUE START 0 NO CYCLE) NOT NULL |
 | `organization_id` | `int4` | No | DEFAULT 2 NOT NULL |
-| `ticket_status` | `varchar(10)` | No | DEFAULT 'Inactive'::character varying NOT NULL |
-| `ticket_created_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
-| `ticket_updated_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
-| `ticket_status_changed_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `status` | `varchar(10)` | No | DEFAULT 'Inactive'::character varying NOT NULL |
+| `created_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `updated_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `status_changed_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `professional_id` | `int4` | Sí | NULL |
+| `booking_date` | `timestamptz` | Sí | NULL — hora originalmente agendada |
+| `end_date` | `timestamptz` | Sí | NULL — definida en el esquema pero no se escribe desde ningún código actual (verificado en `services/ticket_service.py` y `routes/ticket.py`) |
+| `customer_id` | `int4` | Sí | NULL |
+| `whatsapp_sent` | `varchar(20)` | Sí | NULL |
+| `sent_date` | `timestamptz` | Sí | NULL |
+| `booking_deposit` | `numeric(12,2)` | Sí | NULL |
 
-La nulabilidad anterior corresponde a la declaración de columna; la PK también implica NOT NULL. El DDL siguiente conserva la declaración documentada; en core.professional se integraron las FK del ALTER TABLE dentro del CREATE TABLE, sin cambiar su significado.
+#### Restricciones declaradas (heredadas de la versión anterior del documento, no re-verificadas)
 
-#### Restricciones declaradas
-
-- `CONSTRAINT chk_ticket_status CHECK (((ticket_status)::text = ANY ((ARRAY['Inactive'::character varying, 'Assigned'::character varying, 'Started'::character varying, 'Completed'::character varying, 'Approved'::character varying, 'Finished'::character varying])::text[])))`
-- `CONSTRAINT ticket_pkey PRIMARY KEY (ticket_id)`
+- `CONSTRAINT chk_ticket_status CHECK (((status)::text = ANY ((ARRAY['Inactive'::character varying, 'Assigned'::character varying, 'Started'::character varying, 'Completed'::character varying, 'Approved'::character varying, 'Finished'::character varying])::text[])))`
+- `CONSTRAINT ticket_pkey PRIMARY KEY (id)`
 - `CONSTRAINT fk_ticket_organization FOREIGN KEY (organization_id) REFERENCES core.organization(organization_id)`
 
 #### Referencias entrantes
 
-- `lindasylunaticas.ticket_professional` (ticket_id) → `lindasylunaticas.ticket` (ticket_id), restricción `fk_tp_ticket`.
+- `lindasylunaticas.ticket_professional` (ticket_id) → `lindasylunaticas.ticket` (id), restricción `fk_tp_ticket`.
 
-#### DDL documentado
+#### DDL real (provisto directamente, 2026-11-15)
 
 ```sql
 CREATE TABLE lindasylunaticas.ticket (
-	ticket_id int8 GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START 1 CACHE 1 NO CYCLE) NOT NULL,
+	id int4 GENERATED ALWAYS AS IDENTITY( MINVALUE 0 NO MAXVALUE START 0 NO CYCLE) NOT NULL,
 	organization_id int4 DEFAULT 2 NOT NULL,
-	ticket_status varchar(10) DEFAULT 'Inactive'::character varying NOT NULL,
-	ticket_created_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	ticket_updated_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	ticket_status_changed_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT chk_ticket_status CHECK (((ticket_status)::text = ANY ((ARRAY['Inactive'::character varying, 'Assigned'::character varying, 'Started'::character varying, 'Completed'::character varying, 'Approved'::character varying, 'Finished'::character varying])::text[]))),
-	CONSTRAINT ticket_pkey PRIMARY KEY (ticket_id),
-	CONSTRAINT fk_ticket_organization FOREIGN KEY (organization_id) REFERENCES core.organization(organization_id)
+	status varchar(10) DEFAULT 'Inactive'::character varying NOT NULL,
+	created_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	status_changed_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	professional_id int4 NULL,
+	booking_date timestamptz NULL,
+	end_date timestamptz NULL,
+	customer_id int4 NULL,
+	whatsapp_sent varchar(20) NULL,
+	sent_date timestamptz NULL,
+	booking_deposit numeric(12, 2) NULL
 );
 ```
 
@@ -3923,6 +3934,8 @@ GRANT ALL ON TABLE lindasylunaticas.ticket TO adminboek;
 
 ### Tabla `lindasylunaticas.ticket_professional`
 
+**Actualizado 2026-11-15: la documentación anterior estaba desactualizada** (nombres con prefijo que ya no existen, `ticket_id` documentado como `int8` cuando en realidad es `int4`). Esta versión refleja el DDL real provisto directamente, incluidas las FK reales (agregadas vía `ALTER TABLE`, no dentro del `CREATE TABLE`).
+
 - Esquema: `lindasylunaticas`.
 - Nombre sin esquema: `ticket_professional`.
 - Número de columnas: 6.
@@ -3931,114 +3944,109 @@ GRANT ALL ON TABLE lindasylunaticas.ticket TO adminboek;
 
 | Columna | Tipo original | Admite NULL | Valor por defecto / generación / reglas locales |
 |---|---|---|---|
-| `ticket_professional_id` | `int4` | No | GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL |
-| `ticket_id` | `int8` | No | NOT NULL |
+| `id` | `int4` | No | GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL |
+| `ticket_id` | `int4` | No | NOT NULL |
 | `professional_id` | `int4` | No | NOT NULL |
-| `ticket_professional_created_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
-| `ticket_professional_updated_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
-| `ticket_professional_status_changed_at` | `timestamptz` | Sí | NULL |
+| `created_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `updated_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `status_changed_at` | `timestamptz` | Sí | NULL |
 
-La nulabilidad anterior corresponde a la declaración de columna; la PK también implica NOT NULL. El DDL siguiente conserva la declaración documentada; en core.professional se integraron las FK del ALTER TABLE dentro del CREATE TABLE, sin cambiar su significado.
+#### Restricciones declaradas (DDL real, 2026-11-15)
 
-#### Restricciones declaradas
-
-- `CONSTRAINT ticket_professional_pkey PRIMARY KEY (ticket_professional_id)`
+- `CONSTRAINT ticket_professional_pkey PRIMARY KEY (id)`
 - `CONSTRAINT uq_ticket_professional UNIQUE (ticket_id, professional_id)`
-- `CONSTRAINT fk_tp_professional FOREIGN KEY (professional_id) REFERENCES core.professional(professional_id)`
-- `CONSTRAINT fk_tp_ticket FOREIGN KEY (ticket_id) REFERENCES lindasylunaticas.ticket(ticket_id)`
+- `CONSTRAINT fk_tp_professional FOREIGN KEY (professional_id) REFERENCES core.professional(professional_id)` — agregada vía `ALTER TABLE`
+- `CONSTRAINT fk_tp_ticket FOREIGN KEY (ticket_id) REFERENCES lindasylunaticas.ticket(id)` — agregada vía `ALTER TABLE`; confirma que `ticket.id` es la PK real (coincide con la actualización ya hecha a `ticket`)
 
 #### Referencias entrantes
 
-- `lindasylunaticas.ticket_professional_customer` (ticket_professional_id) → `lindasylunaticas.ticket_professional` (ticket_professional_id), restricción `fk_tpc_ticket_professional`.
+- `lindasylunaticas.ticket_professional_customer` (ticket_professional_id) → `lindasylunaticas.ticket_professional` (id), restricción `fk_tpc_ticket_professional`.
 
-#### DDL documentado
+#### DDL real (provisto directamente, 2026-11-15)
 
 ```sql
 CREATE TABLE lindasylunaticas.ticket_professional (
-	ticket_professional_id int4 GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL,
-	ticket_id int8 NOT NULL,
+	id int4 GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL,
+	ticket_id int4 NOT NULL,
 	professional_id int4 NOT NULL,
-	ticket_professional_created_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	ticket_professional_updated_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	ticket_professional_status_changed_at timestamptz NULL,
-	CONSTRAINT ticket_professional_pkey PRIMARY KEY (ticket_professional_id),
-	CONSTRAINT uq_ticket_professional UNIQUE (ticket_id, professional_id),
-	CONSTRAINT fk_tp_professional FOREIGN KEY (professional_id) REFERENCES core.professional(professional_id),
-	CONSTRAINT fk_tp_ticket FOREIGN KEY (ticket_id) REFERENCES lindasylunaticas.ticket(ticket_id)
+	created_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	status_changed_at timestamptz NULL,
+	CONSTRAINT ticket_professional_pkey PRIMARY KEY (id),
+	CONSTRAINT uq_ticket_professional UNIQUE (ticket_id, professional_id)
 );
-```
 
-#### Índices, comentarios, triggers y permisos exportados
-
-```sql
 CREATE INDEX idx_tp_professional ON lindasylunaticas.ticket_professional USING btree (professional_id);
 
 -- Permissions
 
 ALTER TABLE lindasylunaticas.ticket_professional OWNER TO adminboek;
-GRANT ALL ON TABLE lindasylunaticas.ticket_professional TO adminboek;
+
+-- lindasylunaticas.ticket_professional foreign keys
+
+ALTER TABLE lindasylunaticas.ticket_professional ADD CONSTRAINT fk_tp_professional FOREIGN KEY (professional_id) REFERENCES core.professional(professional_id);
+ALTER TABLE lindasylunaticas.ticket_professional ADD CONSTRAINT fk_tp_ticket FOREIGN KEY (ticket_id) REFERENCES lindasylunaticas.ticket(id);
 ```
 
 ### Tabla `lindasylunaticas.ticket_professional_customer`
 
+**Actualizado 2026-11-15: la documentación anterior estaba desactualizada** (nombres con prefijo que ya no existen, y faltaban `ticket_id`, `changed_at`, `booking_date`, `end_date`). Esta versión refleja el DDL real provisto directamente.
+
 - Esquema: `lindasylunaticas`.
 - Nombre sin esquema: `ticket_professional_customer`.
-- Número de columnas: 7.
+- Número de columnas: 10.
 
 #### Columnas
 
 | Columna | Tipo original | Admite NULL | Valor por defecto / generación / reglas locales |
 |---|---|---|---|
-| `ticket_professional_customer_id` | `int4` | No | GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL |
+| `id` | `int4` | No | GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL |
+| `ticket_id` | `int4` | No | NOT NULL |
 | `ticket_professional_id` | `int4` | No | NOT NULL |
-| `customer_id` | `int4` | No | NOT NULL |
-| `ticket_professional_customer_status` | `varchar(10)` | No | DEFAULT 'Inactive'::character varying NOT NULL |
-| `ticket_professional_customer_created_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
-| `ticket_professional_customer_updated_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
-| `ticket_professional_customer_status_changed_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `customer_id` | `int4` | Sí | NULL |
+| `status` | `varchar(10)` | No | DEFAULT 'Inactive'::character varying NOT NULL |
+| `created_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `updated_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `changed_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `booking_date` | `timestamptz` | Sí | NULL — hora agendada para esta atención específica (puede diferir de `ticket.booking_date` si el ticket tiene más de un profesional) |
+| `end_date` | `timestamptz` | Sí | NULL — definida en el esquema pero no se escribe desde ningún código actual (verificado en `services/ticket_professional_service.py` y `routes/ticket_professional.py`) |
 
-La nulabilidad anterior corresponde a la declaración de columna; la PK también implica NOT NULL. El DDL siguiente conserva la declaración documentada; en core.professional se integraron las FK del ALTER TABLE dentro del CREATE TABLE, sin cambiar su significado.
+#### Restricciones declaradas (DDL real, 2026-11-15)
 
-#### Restricciones declaradas
-
-- `CONSTRAINT chk_tpc_status CHECK (((ticket_professional_customer_status)::text = ANY ((ARRAY['Inactive'::character varying, 'Assigned'::character varying, 'Started'::character varying, 'Completed'::character varying])::text[])))`
-- `CONSTRAINT ticket_professional_customer_pkey PRIMARY KEY (ticket_professional_customer_id)`
+- `CONSTRAINT chk_tpc_status CHECK (((status)::text = ANY (ARRAY[('Inactive'::character varying)::text, ('Assigned'::character varying)::text, ('Started'::character varying)::text, ('Completed'::character varying)::text])))`
+- `CONSTRAINT ticket_professional_customer_pkey PRIMARY KEY (id)`
 - `CONSTRAINT uq_ticket_professional_customer UNIQUE (ticket_professional_id, customer_id)`
-- `CONSTRAINT fk_tpc_customer FOREIGN KEY (customer_id) REFERENCES lindasylunaticas.customer(customer_id)`
-- `CONSTRAINT fk_tpc_ticket_professional FOREIGN KEY (ticket_professional_id) REFERENCES lindasylunaticas.ticket_professional(ticket_professional_id)`
+
+Nota: las FK a `customer`/`ticket_professional` documentadas antes (`fk_tpc_customer`, `fk_tpc_ticket_professional`) no vinieron en el DDL provisto esta vez — probablemente siguen existiendo, pero no se confirman acá hasta verificarlas directamente.
 
 #### Referencias entrantes
 
-- `lindasylunaticas.ticket_professional_customer_product` (ticket_professional_customer_id) → `lindasylunaticas.ticket_professional_customer` (ticket_professional_customer_id), restricción `fk_tpcp_attention`.
+- `lindasylunaticas.ticket_professional_customer_product` (ticket_professional_customer_id) → `lindasylunaticas.ticket_professional_customer` (id), restricción `fk_tpcp_attention`.
 
-#### DDL documentado
+#### DDL real (provisto directamente, 2026-11-15)
 
 ```sql
 CREATE TABLE lindasylunaticas.ticket_professional_customer (
-	ticket_professional_customer_id int4 GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL,
+	id int4 GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL,
+	ticket_id int4 NOT NULL,
 	ticket_professional_id int4 NOT NULL,
-	customer_id int4 NOT NULL,
-	ticket_professional_customer_status varchar(10) DEFAULT 'Inactive'::character varying NOT NULL,
-	ticket_professional_customer_created_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	ticket_professional_customer_updated_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	ticket_professional_customer_status_changed_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT chk_tpc_status CHECK (((ticket_professional_customer_status)::text = ANY ((ARRAY['Inactive'::character varying, 'Assigned'::character varying, 'Started'::character varying, 'Completed'::character varying])::text[]))),
-	CONSTRAINT ticket_professional_customer_pkey PRIMARY KEY (ticket_professional_customer_id),
-	CONSTRAINT uq_ticket_professional_customer UNIQUE (ticket_professional_id, customer_id),
-	CONSTRAINT fk_tpc_customer FOREIGN KEY (customer_id) REFERENCES lindasylunaticas.customer(customer_id),
-	CONSTRAINT fk_tpc_ticket_professional FOREIGN KEY (ticket_professional_id) REFERENCES lindasylunaticas.ticket_professional(ticket_professional_id)
+	customer_id int4 NULL,
+	status varchar(10) DEFAULT 'Inactive'::character varying NOT NULL,
+	created_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	changed_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	booking_date timestamptz NULL,
+	end_date timestamptz NULL,
+	CONSTRAINT chk_tpc_status CHECK (((status)::text = ANY (ARRAY[('Inactive'::character varying)::text, ('Assigned'::character varying)::text, ('Started'::character varying)::text, ('Completed'::character varying)::text]))),
+	CONSTRAINT ticket_professional_customer_pkey PRIMARY KEY (id),
+	CONSTRAINT uq_ticket_professional_customer UNIQUE (ticket_professional_id, customer_id)
 );
-```
 
-#### Índices, comentarios, triggers y permisos exportados
-
-```sql
-CREATE INDEX idx_tpc_customer ON lindasylunaticas.ticket_professional_customer USING btree (customer_id);
+CREATE INDEX idx_tpc_customer ON lindasylunaticas.ticket_professional_customer USING btree (ticket_professional_id);
 
 -- Permissions
 
 ALTER TABLE lindasylunaticas.ticket_professional_customer OWNER TO adminboek;
-GRANT ALL ON TABLE lindasylunaticas.ticket_professional_customer TO adminboek;
 ```
 
 ### Tabla `lindasylunaticas.product`
@@ -4119,71 +4127,64 @@ GRANT ALL ON TABLE lindasylunaticas.product TO adminboek;
 
 ### Tabla `lindasylunaticas.ticket_professional_customer_product`
 
+**Actualizado 2026-11-15: la documentación anterior estaba desactualizada** (nombres con prefijo que ya no existen, y faltaban `ticket_id`/`ticket_professional_id`). Esta versión refleja el DDL real provisto directamente.
+
 - Esquema: `lindasylunaticas`.
 - Nombre sin esquema: `ticket_professional_customer_product`.
-- Número de columnas: 9.
+- Número de columnas: 11.
 
 #### Columnas
 
 | Columna | Tipo original | Admite NULL | Valor por defecto / generación / reglas locales |
 |---|---|---|---|
-| `ticket_professional_customer_product_id` | `int4` | No | GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL |
+| `id` | `int4` | No | GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL |
+| `ticket_id` | `int4` | No | NOT NULL |
+| `ticket_professional_id` | `int4` | Sí | NULL |
 | `ticket_professional_customer_id` | `int4` | No | NOT NULL |
 | `product_id` | `int4` | No | NOT NULL |
 | `product_name` | `varchar(250)` | No | NOT NULL |
 | `quantity` | `numeric(10, 2)` | No | DEFAULT 1 NOT NULL |
 | `unit_price` | `numeric(12, 2)` | No | NOT NULL |
 | `professional_unit_price` | `numeric(12, 2)` | No | NOT NULL |
-| `ticket_professional_customer_product_created_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
-| `ticket_professional_customer_product_updated_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `created_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
+| `updated_at` | `timestamptz` | No | DEFAULT CURRENT_TIMESTAMP NOT NULL |
 
-La nulabilidad anterior corresponde a la declaración de columna; la PK también implica NOT NULL. El DDL siguiente conserva la declaración documentada; en core.professional se integraron las FK del ALTER TABLE dentro del CREATE TABLE, sin cambiar su significado.
+#### Restricciones declaradas (DDL real, 2026-11-15)
 
-#### Restricciones declaradas
-
-- `CONSTRAINT chk_tpcp_professional_price CHECK ((professional_unit_price >= (0)::numeric))`
 - `CONSTRAINT chk_tpcp_quantity CHECK ((quantity > (0)::numeric))`
-- `CONSTRAINT chk_tpcp_unit_price CHECK ((unit_price >= (0)::numeric))`
-- `CONSTRAINT ticket_professional_customer_product_pkey PRIMARY KEY (ticket_professional_customer_product_id)`
-- `CONSTRAINT fk_tpcp_attention FOREIGN KEY (ticket_professional_customer_id) REFERENCES lindasylunaticas.ticket_professional_customer(ticket_professional_customer_id)`
-- `CONSTRAINT fk_tpcp_product FOREIGN KEY (product_id) REFERENCES lindasylunaticas.product(product_id)`
+- `CONSTRAINT ticket_professional_customer_product_pkey PRIMARY KEY (id)`
+
+Nota: los CHECK de precio (`chk_tpcp_professional_price`, `chk_tpcp_unit_price`) y las FK (`fk_tpcp_attention`, `fk_tpcp_product`) documentados antes no vinieron en el DDL provisto esta vez — probablemente siguen existiendo, pero no se confirman acá hasta verificarlas directamente.
 
 #### Referencias entrantes
 
 No se identificaron claves foráneas entrantes en este archivo. No implica ausencia de relaciones lógicas o referencias externas.
 
-#### DDL documentado
+#### DDL real (provisto directamente, 2026-11-15)
 
 ```sql
 CREATE TABLE lindasylunaticas.ticket_professional_customer_product (
-	ticket_professional_customer_product_id int4 GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL,
+	id int4 GENERATED ALWAYS AS IDENTITY( INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START 1 CACHE 1 NO CYCLE) NOT NULL,
+	ticket_id int4 NOT NULL,
+	ticket_professional_id int4 NULL,
 	ticket_professional_customer_id int4 NOT NULL,
 	product_id int4 NOT NULL,
 	product_name varchar(250) NOT NULL,
 	quantity numeric(10, 2) DEFAULT 1 NOT NULL,
 	unit_price numeric(12, 2) NOT NULL,
 	professional_unit_price numeric(12, 2) NOT NULL,
-	ticket_professional_customer_product_created_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	ticket_professional_customer_product_updated_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT chk_tpcp_professional_price CHECK ((professional_unit_price >= (0)::numeric)),
+	created_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	updated_at timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	CONSTRAINT chk_tpcp_quantity CHECK ((quantity > (0)::numeric)),
-	CONSTRAINT chk_tpcp_unit_price CHECK ((unit_price >= (0)::numeric)),
-	CONSTRAINT ticket_professional_customer_product_pkey PRIMARY KEY (ticket_professional_customer_product_id),
-	CONSTRAINT fk_tpcp_attention FOREIGN KEY (ticket_professional_customer_id) REFERENCES lindasylunaticas.ticket_professional_customer(ticket_professional_customer_id),
-	CONSTRAINT fk_tpcp_product FOREIGN KEY (product_id) REFERENCES lindasylunaticas.product(product_id)
+	CONSTRAINT ticket_professional_customer_product_pkey PRIMARY KEY (id)
 );
-```
 
-#### Índices, comentarios, triggers y permisos exportados
-
-```sql
 CREATE INDEX idx_tpcp_attention ON lindasylunaticas.ticket_professional_customer_product USING btree (ticket_professional_customer_id);
 CREATE INDEX idx_tpcp_product ON lindasylunaticas.ticket_professional_customer_product USING btree (product_id);
 
 -- Permissions
 
 ALTER TABLE lindasylunaticas.ticket_professional_customer_product OWNER TO adminboek;
-GRANT ALL ON TABLE lindasylunaticas.ticket_professional_customer_product TO adminboek;
 ```
 
 ## Verificación de cobertura

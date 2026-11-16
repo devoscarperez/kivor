@@ -52,7 +52,7 @@ def list_ticket_professionals(tenant_schema: str, ticket_id: int) -> list:
                     SELECT tpc.ticket_professional_id, tpc.id,
                            tpc.customer_id, c.customer_full_name, c.customer_nickname,
                            tpc.status,
-                           tpc.booking_date
+                           tpc.booking_date, tpc.booking_end_date
                     FROM {schema}.ticket_professional_customer tpc
                     JOIN {schema}.customer c ON c.customer_id = tpc.customer_id
                     WHERE tpc.ticket_professional_id = ANY(%s)
@@ -71,6 +71,7 @@ def list_ticket_professionals(tenant_schema: str, ticket_id: int) -> list:
                         "customer_nickname": row[4],
                         "ticket_professional_customer_status": row[5],
                         "ticket_professional_customer_booking_date": row[6],
+                        "ticket_professional_customer_booking_end_date": row[7],
                     })
 
                 for professional in professionals:
@@ -152,16 +153,16 @@ def add_ticket_professional_customer(
 
     query = sql.SQL("""
         INSERT INTO {schema}.ticket_professional_customer
-            (ticket_id, ticket_professional_id, customer_id, status, booking_date)
-        VALUES (%s, %s, %s, 'Assigned', %s)
+            (ticket_id, ticket_professional_id, customer_id, status, booking_date, booking_end_date)
+        VALUES (%s, %s, %s, 'Assigned', %s, %s)
         ON CONFLICT (ticket_professional_id, customer_id)
         DO UPDATE SET updated_at = NOW()
-        RETURNING id, customer_id, status, booking_date
+        RETURNING id, customer_id, status, booking_date, booking_end_date
     """).format(schema=sql.Identifier(tenant_schema))
 
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(query, (ticket_id, ticket_professional_id, customer_id, booking_date))
+            cur.execute(query, (ticket_id, ticket_professional_id, customer_id, booking_date, booking_date))
             row = cur.fetchone()
         conn.commit()
 
@@ -170,25 +171,31 @@ def add_ticket_professional_customer(
         "customer_id": row[1],
         "ticket_professional_customer_status": row[2],
         "ticket_professional_customer_booking_date": row[3],
+        "ticket_professional_customer_booking_end_date": row[4],
     }
 
 
 def set_ticket_professional_customer_booking_date(
     tenant_schema: str, ticket_professional_customer_id: int, booking_date: datetime
 ) -> dict:
+    """Reagendamiento real: la clienta cambia de dia/hora. booking_end_date
+    se reinicia para volver a coincidir con la nueva booking_date, porque
+    cualquier cambio de hora registrado antes ya no corresponde a este
+    turno nuevo."""
     tenant_schema = _validated_schema(tenant_schema)
 
     query = sql.SQL("""
         UPDATE {schema}.ticket_professional_customer
         SET booking_date = %s,
+            booking_end_date = %s,
             updated_at = NOW()
         WHERE id = %s
-        RETURNING id, customer_id, status, booking_date
+        RETURNING id, customer_id, status, booking_date, booking_end_date
     """).format(schema=sql.Identifier(tenant_schema))
 
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(query, (booking_date, ticket_professional_customer_id))
+            cur.execute(query, (booking_date, booking_date, ticket_professional_customer_id))
             row = cur.fetchone()
         conn.commit()
 
@@ -200,6 +207,41 @@ def set_ticket_professional_customer_booking_date(
         "customer_id": row[1],
         "ticket_professional_customer_status": row[2],
         "ticket_professional_customer_booking_date": row[3],
+        "ticket_professional_customer_booking_end_date": row[4],
+    }
+
+
+def set_ticket_professional_customer_booking_end_date(
+    tenant_schema: str, ticket_professional_customer_id: int, booking_end_date: datetime
+) -> dict:
+    """Cambio de hora: la clienta sigue siendo atendida el mismo turno,
+    solo se actualiza la hora vigente. booking_date (lo originalmente
+    acordado) queda intacto."""
+    tenant_schema = _validated_schema(tenant_schema)
+
+    query = sql.SQL("""
+        UPDATE {schema}.ticket_professional_customer
+        SET booking_end_date = %s,
+            updated_at = NOW()
+        WHERE id = %s
+        RETURNING id, customer_id, status, booking_date, booking_end_date
+    """).format(schema=sql.Identifier(tenant_schema))
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, (booking_end_date, ticket_professional_customer_id))
+            row = cur.fetchone()
+        conn.commit()
+
+    if not row:
+        raise Exception("ticket_professional_customer_not_found")
+
+    return {
+        "ticket_professional_customer_id": row[0],
+        "customer_id": row[1],
+        "ticket_professional_customer_status": row[2],
+        "ticket_professional_customer_booking_date": row[3],
+        "ticket_professional_customer_booking_end_date": row[4],
     }
 
 

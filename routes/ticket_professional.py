@@ -11,6 +11,7 @@ from services.ticket_professional_service import (
     add_ticket_professional_customer,
     remove_ticket_professional_customer,
     set_ticket_professional_customer_booking_date,
+    set_ticket_professional_customer_booking_end_date,
     add_ticket_professional_customer_product,
     remove_ticket_professional_customer_product,
     complete_ticket_professional_customer,
@@ -31,6 +32,10 @@ class AddCustomerBody(BaseModel):
 
 class SetCustomerBookingDateBody(BaseModel):
     booking_date: datetime
+
+
+class SetCustomerBookingEndDateBody(BaseModel):
+    booking_end_date: datetime
 
 
 class AddCustomerProductBody(BaseModel):
@@ -182,6 +187,22 @@ def patch_ticket_professional_customer_booking_date(
     try:
         return set_ticket_professional_customer_booking_date(
             current_user["tenant_schema"], ticket_professional_customer_id, body.booking_date
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.patch("/{ticket_professional_id}/customers/{ticket_professional_customer_id}/booking-end-date")
+def patch_ticket_professional_customer_booking_end_date(
+    ticket_id: int,
+    ticket_professional_id: int,
+    ticket_professional_customer_id: int,
+    body: SetCustomerBookingEndDateBody,
+    current_user: dict = Depends(verify_token),
+):
+    try:
+        return set_ticket_professional_customer_booking_end_date(
+            current_user["tenant_schema"], ticket_professional_customer_id, body.booking_end_date
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

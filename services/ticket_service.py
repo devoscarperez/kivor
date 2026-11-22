@@ -118,7 +118,13 @@ def list_tickets(
         FROM {schema}.ticket t
         LEFT JOIN {schema}.customer c ON c.customer_id = t.customer_id
         WHERE {conditions}
-        ORDER BY COALESCE(primera_atencion, t.created_at) {order}
+        ORDER BY COALESCE(
+            (SELECT MIN(tpc5.booking_date)
+             FROM {schema}.ticket_professional tp5
+             JOIN {schema}.ticket_professional_customer tpc5 ON tpc5.ticket_professional_id = tp5.id
+             WHERE tp5.ticket_id = t.id),
+            t.created_at
+        ) {order}
     """).format(
         schema=sql.Identifier(tenant_schema),
         conditions=sql.SQL(" AND ").join(conditions),

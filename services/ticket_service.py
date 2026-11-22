@@ -29,7 +29,7 @@ VALID_STATUSES = ["Inactive", "Assigned", "Started", "Completed", "Approved", "F
 
 TICKET_LIST_RESULT_COLUMNS = TICKET_COLUMNS + [
     "customer_full_name", "customer_nickname", "customer_mobile", "professional_count",
-    "professional_aliases", "whatsapp_sent", "sent_date",
+    "professional_aliases", "primera_atencion", "whatsapp_sent", "sent_date",
 ]
 
 
@@ -109,11 +109,16 @@ def list_tickets(
                     GROUP BY p.professional_id, COALESCE(p.professional_nickname, p.professional_name)
                 ) agg
                ) AS professional_aliases,
+               (SELECT MIN(tpc4.booking_date)
+                FROM {schema}.ticket_professional tp4
+                JOIN {schema}.ticket_professional_customer tpc4 ON tpc4.ticket_professional_id = tp4.id
+                WHERE tp4.ticket_id = t.id
+               ) AS primera_atencion,
                t.whatsapp_sent, t.sent_date
         FROM {schema}.ticket t
         LEFT JOIN {schema}.customer c ON c.customer_id = t.customer_id
         WHERE {conditions}
-        ORDER BY t.created_at {order}
+        ORDER BY COALESCE(primera_atencion, t.created_at) {order}
     """).format(
         schema=sql.Identifier(tenant_schema),
         conditions=sql.SQL(" AND ").join(conditions),

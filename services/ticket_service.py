@@ -109,22 +109,19 @@ def list_tickets(
                     GROUP BY p.professional_id, COALESCE(p.professional_nickname, p.professional_name)
                 ) agg
                ) AS professional_aliases,
-               (SELECT MIN(tpc4.booking_date)
-                FROM {schema}.ticket_professional tp4
-                JOIN {schema}.ticket_professional_customer tpc4 ON tpc4.ticket_professional_id = tp4.id
-                WHERE tp4.ticket_id = t.id
-               ) AS primera_atencion,
+               pa.primera_atencion,
                t.whatsapp_sent, t.sent_date
         FROM {schema}.ticket t
         LEFT JOIN {schema}.customer c ON c.customer_id = t.customer_id
+        LEFT JOIN LATERAL (
+            SELECT MIN(tpc4.booking_date) AS primera_atencion
+            FROM {schema}.ticket_professional tp4
+            JOIN {schema}.ticket_professional_customer tpc4 ON tpc4.ticket_professional_id = tp4.id
+            WHERE tp4.ticket_id = t.id
+        ) pa ON true
         WHERE {conditions}
-        ORDER BY COALESCE(
-            (SELECT MIN(tpc5.booking_date)
-             FROM {schema}.ticket_professional tp5
-             JOIN {schema}.ticket_professional_customer tpc5 ON tpc5.ticket_professional_id = tp5.id
-             WHERE tp5.ticket_id = t.id),
-            t.created_at
-        ) {order}
+        ORDER BY (pa.primera_atencion IS NULL) ASC,
+                 COALESCE(pa.primera_atencion, t.created_at) {order}
     """).format(
         schema=sql.Identifier(tenant_schema),
         conditions=sql.SQL(" AND ").join(conditions),

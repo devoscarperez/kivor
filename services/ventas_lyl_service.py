@@ -396,7 +396,7 @@ def get_reporte_ventas_service(
     if quincenas:
         condiciones.append(f"({QUINCENA_SQL}) = ANY(%s)")
         params.append(quincenas)
-
+# hay una opcion ene l menú de Kivor que se llama Carga
     where_sql = " AND ".join(condiciones)
 
     query = f"""

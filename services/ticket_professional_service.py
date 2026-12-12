@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 
+import psycopg
 from psycopg import sql
 
 from core.db import get_connection
@@ -155,7 +156,7 @@ def add_ticket_professional_customer(
         INSERT INTO {schema}.ticket_professional_customer
             (ticket_id, ticket_professional_id, customer_id, status, booking_date, booking_end_date)
         VALUES (%s, %s, %s, 'Assigned', %s, %s)
-        ON CONFLICT (ticket_professional_id, customer_id)
+        ON CONFLICT (ticket_professional_id, customer_id, booking_date)
         DO UPDATE SET updated_at = NOW()
         RETURNING id, customer_id, status, booking_date, booking_end_date
     """).format(schema=sql.Identifier(tenant_schema))
@@ -195,7 +196,13 @@ def set_ticket_professional_customer_booking_date(
 
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(query, (booking_date, booking_date, ticket_professional_customer_id))
+            try:
+                cur.execute(query, (booking_date, booking_date, ticket_professional_customer_id))
+            except psycopg.errors.UniqueViolation:
+                conn.rollback()
+                raise Exception(
+                    "Esta clienta ya tiene un booking con esta profesional a esa misma fecha y hora."
+                )
             row = cur.fetchone()
         conn.commit()
 

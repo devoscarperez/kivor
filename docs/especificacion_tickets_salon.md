@@ -199,7 +199,7 @@ UNIQUE(ticket_id, professional_id). La estructura entregada **no tiene columna d
 | ticket_professional_customer_updated_at | TIMESTAMPTZ | NOT NULL; automático. |
 | ticket_professional_customer_status_changed_at | TIMESTAMPTZ | NOT NULL; automático. |
 
-UNIQUE(ticket_professional_id, customer_id). Estas claves representan la combinación Ticket + Profesional + Clienta sin repetir ticket_id.
+**Actualizado 2026-12-12**: antes existía `UNIQUE(ticket_professional_id, customer_id)`, que impedía que una misma profesional atendiera a la misma clienta más de una vez dentro de un mismo ticket. Se detectó que en la operación real sí ocurre (bookings en fechas/horas distintas dentro del mismo ticket), así que la restricción cambió a `UNIQUE(ticket_professional_id, customer_id, booking_date)`: permite repetir la combinación Profesional + Clienta dentro del mismo ticket siempre que la fecha/hora de booking sea distinta, y sigue bloqueando un alta duplicada accidental (doble clic) con la misma fecha/hora exacta.
 
 ### 7.5 Detalle — lindasylunaticas.ticket_professional_customer_product
 
@@ -237,7 +237,7 @@ Los campos de detalle anteriores son NOT NULL. Repetir product_id en líneas dis
 
 1. Recepción solicita nuevo ticket; backend inserta y devuelve ID con RETURNING.
 2. Buscar clienta por celular, confirmar identidad y crear maestro si no existe.
-3. Agregar profesional del maestro y atención, sin duplicar combinaciones.
+3. Agregar profesional del maestro y atención. Desde 2026-12-12 se permite repetir Profesional + Clienta dentro del mismo ticket si la fecha/hora de booking es distinta (ver 7.4); solo se bloquea la combinación exacta repetida (mismo booking_date).
 4. Liberar ticket y sus atenciones en una transacción. Propuesta: exigir al menos una atención y ninguna asignación profesional vacía.
 5. La profesional solo ve asignaciones liberadas que le correspondan.
 

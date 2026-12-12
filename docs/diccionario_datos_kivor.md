@@ -4015,7 +4015,9 @@ ALTER TABLE lindasylunaticas.ticket_professional ADD CONSTRAINT fk_tp_ticket FOR
 
 - `CONSTRAINT chk_tpc_status CHECK (((status)::text = ANY (ARRAY[('Inactive'::character varying)::text, ('Assigned'::character varying)::text, ('Started'::character varying)::text, ('Completed'::character varying)::text])))`
 - `CONSTRAINT ticket_professional_customer_pkey PRIMARY KEY (id)`
-- `CONSTRAINT uq_ticket_professional_customer UNIQUE (ticket_professional_id, customer_id)`
+- `CONSTRAINT uq_ticket_professional_customer UNIQUE (ticket_professional_id, customer_id, booking_date)`
+
+**Actualizado 2026-12-12**: la restricción era `UNIQUE (ticket_professional_id, customer_id)` y se reemplazó en dev por `UNIQUE (ticket_professional_id, customer_id, booking_date)` para permitir que una misma profesional atienda a la misma clienta más de una vez dentro de un mismo ticket, siempre en fechas/horas de booking distintas (sigue bloqueando el alta duplicada con la fecha/hora exacta repetida). El resto del DDL de esta tabla (más abajo) no se actualizó más allá de esta línea.
 
 Nota: las FK a `customer`/`ticket_professional` documentadas antes (`fk_tpc_customer`, `fk_tpc_ticket_professional`) no vinieron en el DDL provisto esta vez — probablemente siguen existiendo, pero no se confirman acá hasta verificarlas directamente.
 

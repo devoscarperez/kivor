@@ -53,7 +53,7 @@ def list_ticket_professionals(tenant_schema: str, ticket_id: int) -> list:
                     SELECT tpc.ticket_professional_id, tpc.id,
                            tpc.customer_id, c.customer_full_name, c.customer_nickname,
                            tpc.status,
-                           tpc.booking_date, tpc.booking_end_date
+                           tpc.booking_date, tpc.booking_end_date, tpc.changed_at
                     FROM {schema}.ticket_professional_customer tpc
                     JOIN {schema}.customer c ON c.customer_id = tpc.customer_id
                     WHERE tpc.ticket_professional_id = ANY(%s)
@@ -73,6 +73,7 @@ def list_ticket_professionals(tenant_schema: str, ticket_id: int) -> list:
                         "ticket_professional_customer_status": row[5],
                         "ticket_professional_customer_booking_date": row[6],
                         "ticket_professional_customer_booking_end_date": row[7],
+                        "ticket_professional_customer_changed_at": row[8],
                     })
 
                 for professional in professionals:

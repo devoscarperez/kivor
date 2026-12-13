@@ -358,8 +358,9 @@ def list_my_agenda_today(tenant_schema: str, professional_id: int, today: date) 
         JOIN {schema}.ticket t ON t.id = tpc.ticket_id
         JOIN {schema}.customer c ON c.customer_id = tpc.customer_id
         WHERE tp.professional_id = %s
-          AND t.booking_date::date = %s
+          AND tpc.booking_date::date = %s
           AND t.status = ANY(%s)
+          AND tpc.status IN ('Assigned', 'Completed')
         ORDER BY CASE tpc.status
                      WHEN 'Assigned' THEN 0
                      WHEN 'Completed' THEN 1

@@ -25,7 +25,7 @@ TICKET_DB_COLUMNS = [
 BOOKING_DEPOSIT_MIN = 0
 BOOKING_DEPOSIT_MAX = 99999
 
-VALID_STATUSES = ["Inactive", "Assigned", "Started", "Completed", "Approved", "Finished"]
+VALID_STATUSES = ["Inactive", "Assigned", "Started", "Completed", "Approved", "Finished", "Canceled"]
 
 TICKET_LIST_RESULT_COLUMNS = TICKET_COLUMNS + [
     "customer_full_name", "customer_nickname", "customer_mobile", "professional_count",
@@ -238,10 +238,24 @@ def set_ticket_status(tenant_schema: str, ticket_id: int, status: str) -> dict:
         columns=sql.SQL(", ").join(sql.Identifier(c) for c in TICKET_DB_COLUMNS),
     )
 
+    # Cancelar un ticket cancela tambien todas sus atenciones -un ticket
+    # cancelado no puede dejar atenciones sueltas en Assigned/Completed
+    # como si el trabajo siguiera vigente.
+    cancel_attentions_query = sql.SQL("""
+        UPDATE {schema}.ticket_professional_customer
+        SET status = 'Canceled',
+            changed_at = NOW(),
+            updated_at = NOW()
+        WHERE ticket_id = %s
+    """).format(schema=sql.Identifier(tenant_schema))
+
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(query, (status, ticket_id))
             row = cur.fetchone()
+
+            if row and status == "Canceled":
+                cur.execute(cancel_attentions_query, (ticket_id,))
         conn.commit()
 
     if not row:

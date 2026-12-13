@@ -84,13 +84,16 @@ Las atenciones de distintas profesionales pueden avanzar en paralelo. La correcc
 | Completed | Todas las atenciones terminaron. | Cierre de la última atención. |
 | Approved | Recepción registró la conformidad de la clienta con detalle y total. | Acción de recepción. |
 | Finished | Se registró el pago total y se cerró el ticket. | Acción de cobro validada. |
+| Canceled | El ticket completo se anuló; no cuenta como venta realizada. | Acción manual de recepción, desde cualquier estado anterior. |
 
-Secuencia principal: `Inactive → Assigned → Started → Completed → Approved → Finished`.
+Secuencia principal: `Inactive → Assigned → Started → Completed → Approved → Finished`. `Canceled` no es parte de esta secuencia: es un estado terminal alcanzable manualmente desde cualquier punto del flujo, no solo al final.
 
 Regla para el resumen operativo del ticket:
 
 - **Assigned → Started:** sigue siendo propuesta, no implementada. Hoy este cambio lo hace manualmente recepción al liberar el ticket; no hay recálculo automático al iniciarse la primera atención.
 - **Started → Completed: confirmada e implementada.** Al completarse la atención que deja a todas las profesionales asignadas con todas sus atenciones en Completed, el ticket pasa automáticamente de Started a Completed, en la misma transacción que completa esa atención (`complete_ticket_professional_customer`, `services/ticket_professional_service.py`). Nunca completa un ticket sin profesionales asignados, ni uno donde algún profesional tenga aún atenciones pendientes. Approved y Finished no se ven afectados: la transición automática solo aplica cuando el ticket está en Started.
+- **Cualquier estado → Canceled (agregado 2026-12-13):** acción manual vía `PATCH /ticket/{id}/status`. Al cancelar el ticket, `set_ticket_status` (`services/ticket_service.py`) cancela en la misma transacción todas sus atenciones (`ticket_professional_customer.status = 'Canceled'`, `changed_at = NOW()`), además de `ticket.status_changed_at = NOW()`. Un ticket/atención `Canceled` se excluye del comprobante (`ticket_voucher_service.py`) para que no cuente como venta, pero **no** se excluye de las consultas/listados generales de tickets ni de la agenda de la profesional — esas deben seguir siendo libres, por decisión explícita.
+- **Agenda de la profesional (`list_my_agenda_today`) actualizada 2026-12-13:** prevalece la fecha de booking del día, sin importar el estado de la atención. El filtro por estado de TICKET sigue existiendo pero ahora incluye `Canceled` además de `Started`/`Completed`. Orden: por `ticket_professional_customer.status` (`Assigned` primero, luego `Completed`, luego cualquier otro), y dentro de cada grupo por `booking_date` ascendente.
 
 ### 5.2 Ticket + Profesional
 

@@ -77,12 +77,15 @@ def _obtener_bloques(tenant_schema: str, ticket_id: int) -> list:
             if not professionals:
                 return bloques
 
+            # Una atencion Canceled no es una venta realizada -no debe
+            # sumarse al comprobante ni al total a pagar.
             customers_query = sql.SQL("""
                 SELECT tpc.id, tpc.ticket_professional_id, tpc.booking_date,
                        c.customer_full_name, c.customer_nickname
                 FROM {schema}.ticket_professional_customer tpc
                 JOIN {schema}.customer c ON c.customer_id = tpc.customer_id
                 WHERE tpc.ticket_professional_id = ANY(%s)
+                  AND tpc.status != 'Canceled'
                 ORDER BY tpc.booking_date ASC
             """).format(schema=sql.Identifier(tenant_schema))
 

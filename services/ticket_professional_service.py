@@ -359,14 +359,17 @@ def list_my_agenda_today(tenant_schema: str, professional_id: int, today: date) 
         WHERE tp.professional_id = %s
           AND t.booking_date::date = %s
           AND t.status = ANY(%s)
-        ORDER BY CASE WHEN t.status = 'Started' THEN 0 ELSE 1 END,
-                 CASE WHEN tpc.status = 'Assigned' THEN 0 ELSE 1 END,
+        ORDER BY CASE tpc.status
+                     WHEN 'Assigned' THEN 0
+                     WHEN 'Completed' THEN 1
+                     ELSE 2
+                 END,
                  tpc.booking_date ASC
     """).format(schema=sql.Identifier(tenant_schema))
 
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(rows_query, (professional_id, today, ["Started", "Completed"]))
+            cur.execute(rows_query, (professional_id, today, ["Started", "Completed", "Canceled"]))
             rows = cur.fetchall()
 
             items = [

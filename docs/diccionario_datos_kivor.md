@@ -3895,9 +3895,11 @@ GRANT ALL ON TABLE lindasylunaticas.product_subfamily TO adminboek;
 
 #### Restricciones declaradas (heredadas de la versión anterior del documento, no re-verificadas)
 
-- `CONSTRAINT chk_ticket_status CHECK (((status)::text = ANY ((ARRAY['Inactive'::character varying, 'Assigned'::character varying, 'Started'::character varying, 'Completed'::character varying, 'Approved'::character varying, 'Finished'::character varying])::text[])))`
+- `CONSTRAINT chk_ticket_status CHECK (((status)::text = ANY ((ARRAY['Inactive'::character varying, 'Assigned'::character varying, 'Started'::character varying, 'Completed'::character varying, 'Approved'::character varying, 'Finished'::character varying, 'Canceled'::character varying])::text[])))`
 - `CONSTRAINT ticket_pkey PRIMARY KEY (id)`
 - `CONSTRAINT fk_ticket_organization FOREIGN KEY (organization_id) REFERENCES core.organization(organization_id)`
+
+**Actualizado 2026-12-13**: se agregó `'Canceled'` a `chk_ticket_status` (ver `docs/especificacion_tickets_salon.md`, sección 5.1).
 
 #### Referencias entrantes
 
@@ -4013,11 +4015,13 @@ ALTER TABLE lindasylunaticas.ticket_professional ADD CONSTRAINT fk_tp_ticket FOR
 
 #### Restricciones declaradas (DDL real, 2026-11-15)
 
-- `CONSTRAINT chk_tpc_status CHECK (((status)::text = ANY (ARRAY[('Inactive'::character varying)::text, ('Assigned'::character varying)::text, ('Started'::character varying)::text, ('Completed'::character varying)::text])))`
+- `CONSTRAINT chk_tpc_status CHECK (((status)::text = ANY (ARRAY[('Inactive'::character varying)::text, ('Assigned'::character varying)::text, ('Started'::character varying)::text, ('Completed'::character varying)::text, ('Canceled'::character varying)::text])))`
 - `CONSTRAINT ticket_professional_customer_pkey PRIMARY KEY (id)`
 - `CONSTRAINT uq_ticket_professional_customer UNIQUE (ticket_professional_id, customer_id, booking_date)`
 
 **Actualizado 2026-12-12**: la restricción era `UNIQUE (ticket_professional_id, customer_id)` y se reemplazó en dev por `UNIQUE (ticket_professional_id, customer_id, booking_date)` para permitir que una misma profesional atienda a la misma clienta más de una vez dentro de un mismo ticket, siempre en fechas/horas de booking distintas (sigue bloqueando el alta duplicada con la fecha/hora exacta repetida). El resto del DDL de esta tabla (más abajo) no se actualizó más allá de esta línea.
+
+**Actualizado 2026-12-13**: se agregó `'Canceled'` a `chk_tpc_status`. Se escribe en cascada desde `set_ticket_status` (`services/ticket_service.py`) cuando el ticket completo pasa a `Canceled` — no existe hoy una acción que cancele una atención de forma independiente, siempre parte desde la cabecera del ticket (ver `docs/especificacion_tickets_salon.md`, sección 5.1).
 
 Nota: las FK a `customer`/`ticket_professional` documentadas antes (`fk_tpc_customer`, `fk_tpc_ticket_professional`) no vinieron en el DDL provisto esta vez — probablemente siguen existiendo, pero no se confirman acá hasta verificarlas directamente.
 

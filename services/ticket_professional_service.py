@@ -292,9 +292,18 @@ def remove_ticket_professional_customer(tenant_schema: str, ticket_professional_
 def complete_ticket_professional_customer(tenant_schema: str, ticket_professional_customer_id: int) -> dict:
     tenant_schema = _validated_schema(tenant_schema)
 
+    # Unserved: la atencion se cierra sin ningun servicio asociado -se
+    # distingue de Completed para que quede identificable en reportes,
+    # en vez de verse igual que una atencion con servicios reales.
     query = sql.SQL("""
         UPDATE {schema}.ticket_professional_customer
-        SET status = 'Completed',
+        SET status = CASE
+                WHEN EXISTS (
+                    SELECT 1 FROM {schema}.ticket_professional_customer_product tpcp
+                    WHERE tpcp.ticket_professional_customer_id = {schema}.ticket_professional_customer.id
+                ) THEN 'Completed'
+                ELSE 'Unserved'
+            END,
             changed_at = NOW(),
             updated_at = NOW()
         WHERE id = %s AND status = 'Assigned'
@@ -302,8 +311,10 @@ def complete_ticket_professional_customer(tenant_schema: str, ticket_professiona
     """).format(schema=sql.Identifier(tenant_schema))
 
     # Si esta era la ultima atencion pendiente del ticket (todas sus
-    # profesionales asignadas tienen ya todas sus atenciones en Completed),
-    # el ticket pasa automaticamente a Completed en la misma transaccion.
+    # profesionales asignadas tienen ya todas sus atenciones en
+    # Completed o Unserved -ambas significan que no queda trabajo
+    # pendiente-), el ticket pasa automaticamente a Completed en la
+    # misma transaccion.
     complete_ticket_query = sql.SQL("""
         UPDATE {schema}.ticket t
         SET status = 'Completed',
@@ -319,7 +330,7 @@ def complete_ticket_professional_customer(tenant_schema: str, ticket_professiona
               WHERE tp.ticket_id = t.id
                 AND NOT EXISTS (
                     SELECT 1 FROM {schema}.ticket_professional_customer tpc
-                    WHERE tpc.ticket_professional_id = tp.id AND tpc.status = 'Completed'
+                    WHERE tpc.ticket_professional_id = tp.id AND tpc.status IN ('Completed', 'Unserved')
                 )
           )
     """).format(schema=sql.Identifier(tenant_schema))
@@ -360,7 +371,7 @@ def list_my_agenda_today(tenant_schema: str, professional_id: int, today: date) 
         WHERE tp.professional_id = %s
           AND tpc.booking_date::date = %s
           AND t.status = ANY(%s)
-          AND tpc.status IN ('Assigned', 'Completed')
+          AND tpc.status IN ('Assigned', 'Completed', 'Unserved')
         ORDER BY CASE tpc.status
                      WHEN 'Assigned' THEN 0
                      WHEN 'Completed' THEN 1

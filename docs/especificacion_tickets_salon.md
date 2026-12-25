@@ -298,6 +298,7 @@ Generarlo con los valores históricos del cierre. Conservar una copia asociada a
 | Profesional — mis atenciones | Listado por ticket/clienta; iniciar, agregar servicios, completar. |
 | Recepción — revisión y caja | Detalle completo, conformidad, pago y cierre. |
 | Ticket histórico | Detalle y eventos, pagos y PDF según permisos. |
+| Ticket Chat (`ticket-chat.html`) | Lista de atenciones estilo WhatsApp (una fila por atención), con buscador de clienta/profesional/estado/fecha en lenguaje natural; al tocar una fila abre `ticketm.html` en ese ticket puntual. No reemplaza las pantallas anteriores. Ver detalle en `kivor-frontend/Docs/Especificacion Ticket.md` §14.8. |
 
 En listados de profesional mostrar Assigned incluso si una atención está Started: ese resumen solo finaliza cuando todas sus atenciones están Completed. Mostrar los estados individuales de clientas para conocer el avance real.
 

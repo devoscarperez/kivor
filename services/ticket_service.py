@@ -60,10 +60,7 @@ def create_ticket(tenant_schema: str, organization_id: int, booking_date: dateti
     return dict(zip(TICKET_COLUMNS, row))
 
 
-DATE_FIELD_COLUMNS = {
-    "created": "created_at",
-    "booking": "booking_date",
-}
+VALID_DATE_FIELDS = ("created", "booking")
 
 
 def list_tickets(
@@ -77,17 +74,43 @@ def list_tickets(
 ) -> list:
     tenant_schema = _validated_schema(tenant_schema)
 
-    if date_field not in DATE_FIELD_COLUMNS:
+    if date_field not in VALID_DATE_FIELDS:
         raise Exception(f"date_field inválido: '{date_field}'. Debe ser 'created' o 'booking'.")
 
     order_sql = sql.SQL("ASC") if order == "asc" else sql.SQL("DESC")
-    date_column = sql.Identifier(DATE_FIELD_COLUMNS[date_field])
+
+    if date_field == "created":
+        date_condition = sql.SQL("t.created_at::date BETWEEN %s AND %s")
+        params = [organization_id, date_from, date_to]
+    else:
+        # "booking" no puede ser solo t.booking_date (la cabecera del
+        # ticket): esa fecha puede no coincidir con cuándo son las
+        # atenciones reales (ver Especificacion Ticket.md §14.7 en
+        # kivor-frontend) -eso dejaba afuera tickets con una atención
+        # agendada hoy cuya cabecera quedó fechada otro día. Se
+        # mantiene también la cabecera en el OR (no solo la atención)
+        # para no perder tickets recién creados que todavía no tienen
+        # ninguna atención asignada (Inactive, sin ticket_professional_
+        # customer todavía) pero sí una fecha de cabecera en el rango.
+        date_condition = sql.SQL("""
+            (
+                t.booking_date::date BETWEEN %s AND %s
+                OR EXISTS (
+                    SELECT 1
+                    FROM {schema}.ticket_professional tp5
+                    JOIN {schema}.ticket_professional_customer tpc5
+                        ON tpc5.ticket_professional_id = tp5.id
+                    WHERE tp5.ticket_id = t.id
+                      AND tpc5.booking_date::date BETWEEN %s AND %s
+                )
+            )
+        """).format(schema=sql.Identifier(tenant_schema))
+        params = [organization_id, date_from, date_to, date_from, date_to]
 
     conditions = [
         sql.SQL("t.organization_id = %s"),
-        sql.SQL("t.{column}::date BETWEEN %s AND %s").format(column=date_column),
+        date_condition,
     ]
-    params = [organization_id, date_from, date_to]
 
     if statuses:
         conditions.append(sql.SQL("t.status = ANY(%s)"))

@@ -181,6 +181,36 @@ def add_ticket_professional_customer(
     }
 
 
+def set_ticket_professional_customer_family(
+    tenant_schema: str, ticket_professional_customer_id: int, family: str
+) -> dict:
+    tenant_schema = _validated_schema(tenant_schema)
+
+    query = sql.SQL("""
+        UPDATE {schema}.ticket_professional_customer
+        SET family = %s,
+            updated_at = NOW()
+        WHERE id = %s
+        RETURNING id, customer_id, status, family
+    """).format(schema=sql.Identifier(tenant_schema))
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, (family, ticket_professional_customer_id))
+            row = cur.fetchone()
+        conn.commit()
+
+    if not row:
+        raise Exception("ticket_professional_customer_not_found")
+
+    return {
+        "ticket_professional_customer_id": row[0],
+        "customer_id": row[1],
+        "ticket_professional_customer_status": row[2],
+        "ticket_professional_customer_family": row[3],
+    }
+
+
 def set_ticket_professional_customer_booking_date(
     tenant_schema: str, ticket_professional_customer_id: int, booking_date: datetime
 ) -> dict:

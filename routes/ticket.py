@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from core.security import verify_token
 from services.ticket_service import (
     create_ticket, list_tickets, set_ticket_customer, get_ticket, set_ticket_booking_date,
-    set_ticket_status, set_ticket_booking_deposit, registrar_envio_whatsapp,
+    set_ticket_status, set_ticket_booking_deposit, registrar_envio_whatsapp, list_product_families,
 )
 from services.ticket_voucher_service import generar_voucher_pdf, generar_voucher_imagen
 
@@ -62,6 +62,14 @@ def get_tickets(
             order,
             date_field,
         )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/families")
+def get_ticket_families(current_user: dict = Depends(verify_token)):
+    try:
+        return list_product_families(current_user["tenant_schema"], current_user["organization_id"])
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

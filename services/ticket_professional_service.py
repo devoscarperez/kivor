@@ -53,7 +53,8 @@ def list_ticket_professionals(tenant_schema: str, ticket_id: int) -> list:
                     SELECT tpc.ticket_professional_id, tpc.id,
                            tpc.customer_id, c.customer_full_name, c.customer_nickname,
                            tpc.status,
-                           tpc.booking_date, tpc.booking_end_date, tpc.changed_at
+                           tpc.booking_date, tpc.booking_end_date, tpc.changed_at,
+                           tpc.family
                     FROM {schema}.ticket_professional_customer tpc
                     JOIN {schema}.customer c ON c.customer_id = tpc.customer_id
                     WHERE tpc.ticket_professional_id = ANY(%s)
@@ -74,6 +75,7 @@ def list_ticket_professionals(tenant_schema: str, ticket_id: int) -> list:
                         "ticket_professional_customer_booking_date": row[6],
                         "ticket_professional_customer_booking_end_date": row[7],
                         "ticket_professional_customer_changed_at": row[8],
+                        "ticket_professional_customer_family": row[9],
                     })
 
                 for professional in professionals:
@@ -149,22 +151,23 @@ def remove_ticket_professional(tenant_schema: str, ticket_id: int, ticket_profes
 
 
 def add_ticket_professional_customer(
-    tenant_schema: str, ticket_id: int, ticket_professional_id: int, customer_id: int, booking_date: datetime
+    tenant_schema: str, ticket_id: int, ticket_professional_id: int, customer_id: int,
+    booking_date: datetime, family: str,
 ) -> dict:
     tenant_schema = _validated_schema(tenant_schema)
 
     query = sql.SQL("""
         INSERT INTO {schema}.ticket_professional_customer
-            (ticket_id, ticket_professional_id, customer_id, status, booking_date, booking_end_date)
-        VALUES (%s, %s, %s, 'Assigned', %s, %s)
+            (ticket_id, ticket_professional_id, customer_id, status, booking_date, booking_end_date, family)
+        VALUES (%s, %s, %s, 'Assigned', %s, %s, %s)
         ON CONFLICT (ticket_professional_id, customer_id, booking_date)
         DO UPDATE SET updated_at = NOW()
-        RETURNING id, customer_id, status, booking_date, booking_end_date
+        RETURNING id, customer_id, status, booking_date, booking_end_date, family
     """).format(schema=sql.Identifier(tenant_schema))
 
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(query, (ticket_id, ticket_professional_id, customer_id, booking_date, booking_date))
+            cur.execute(query, (ticket_id, ticket_professional_id, customer_id, booking_date, booking_date, family))
             row = cur.fetchone()
         conn.commit()
 
@@ -174,6 +177,7 @@ def add_ticket_professional_customer(
         "ticket_professional_customer_status": row[2],
         "ticket_professional_customer_booking_date": row[3],
         "ticket_professional_customer_booking_end_date": row[4],
+        "ticket_professional_customer_family": row[5],
     }
 
 

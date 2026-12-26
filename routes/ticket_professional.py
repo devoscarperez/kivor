@@ -28,6 +28,7 @@ class AddProfessionalBody(BaseModel):
 class AddCustomerBody(BaseModel):
     customer_id: int
     booking_date: datetime
+    family: str
 
 
 class SetCustomerBookingDateBody(BaseModel):
@@ -87,7 +88,8 @@ def post_ticket_professional_customer(
 ):
     try:
         return add_ticket_professional_customer(
-            current_user["tenant_schema"], ticket_id, ticket_professional_id, body.customer_id, body.booking_date
+            current_user["tenant_schema"], ticket_id, ticket_professional_id, body.customer_id,
+            body.booking_date, body.family,
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

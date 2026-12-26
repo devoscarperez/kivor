@@ -39,6 +39,24 @@ def _validated_schema(tenant_schema: str) -> str:
     return tenant_schema
 
 
+def list_product_families(tenant_schema: str, organization_id: int) -> list:
+    tenant_schema = _validated_schema(tenant_schema)
+
+    query = sql.SQL("""
+        SELECT product_family_name
+        FROM {schema}.product_family
+        WHERE organization_id = %s AND product_family_active = true
+        ORDER BY sort ASC, product_family_name ASC
+    """).format(schema=sql.Identifier(tenant_schema))
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, (organization_id,))
+            rows = cur.fetchall()
+
+    return [row[0] for row in rows]
+
+
 def create_ticket(tenant_schema: str, organization_id: int, booking_date: datetime) -> dict:
     tenant_schema = _validated_schema(tenant_schema)
 

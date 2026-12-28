@@ -402,11 +402,7 @@ def list_my_atenciones_today(tenant_schema: str, professional_id: int, today: da
     rows_query = sql.SQL("""
         SELECT tpc.id, tpc.ticket_professional_id, tpc.ticket_id, tpc.customer_id,
                c.customer_full_name, c.customer_nickname,
-               tpc.status, tpc.booking_date, tpc.family,
-               EXISTS (
-                   SELECT 1 FROM {schema}.ticket_professional_customer_product tpcp
-                   WHERE tpcp.ticket_professional_customer_id = tpc.id
-               ) AS has_products
+               tpc.status, tpc.booking_date, tpc.family
         FROM {schema}.ticket_professional_customer tpc
         JOIN {schema}.ticket_professional tp ON tp.id = tpc.ticket_professional_id
         JOIN {schema}.customer c ON c.customer_id = tpc.customer_id
@@ -421,20 +417,58 @@ def list_my_atenciones_today(tenant_schema: str, professional_id: int, today: da
             cur.execute(rows_query, (professional_id, today))
             rows = cur.fetchall()
 
+            items = [
+                {
+                    "ticket_professional_customer_id": row[0],
+                    "ticket_professional_id": row[1],
+                    "ticket_id": row[2],
+                    "customer_id": row[3],
+                    "customer_full_name": row[4],
+                    "customer_nickname": row[5],
+                    "ticket_professional_customer_status": row[6],
+                    "ticket_professional_customer_booking_date": row[7],
+                    "ticket_professional_customer_family": row[8],
+                    "products": [],
+                }
+                for row in rows
+            ]
+
+            tpc_ids = [item["ticket_professional_customer_id"] for item in items]
+
+            if tpc_ids:
+                products_query = sql.SQL("""
+                    SELECT tpcp.ticket_professional_customer_id, tpcp.id,
+                           tpcp.product_id, tpcp.product_name, tpcp.quantity,
+                           tpcp.unit_price, tpcp.professional_unit_price,
+                           pm.level2, pm.level3, pm.level4
+                    FROM {schema}.ticket_professional_customer_product tpcp
+                    LEFT JOIN {schema}.product_master pm ON pm.id = tpcp.product_id
+                    WHERE tpcp.ticket_professional_customer_id = ANY(%s)
+                    ORDER BY tpcp.created_at ASC
+                """).format(schema=sql.Identifier(tenant_schema))
+
+                cur.execute(products_query, (tpc_ids,))
+                product_rows = cur.fetchall()
+
+                by_tpc = {}
+                for prow in product_rows:
+                    niveles = [nivel for nivel in (prow[7], prow[8], prow[9]) if nivel]
+                    by_tpc.setdefault(prow[0], []).append({
+                        "ticket_professional_customer_product_id": prow[1],
+                        "product_id": prow[2],
+                        "product_name": prow[3],
+                        "product_label": " · ".join(niveles) if niveles else prow[3],
+                        "quantity": prow[4],
+                        "unit_price": prow[5],
+                        "professional_unit_price": prow[6],
+                    })
+
+                for item in items:
+                    item["products"] = by_tpc.get(item["ticket_professional_customer_id"], [])
+
     return [
-        {
-            "ticket_professional_customer_id": row[0],
-            "ticket_professional_id": row[1],
-            "ticket_id": row[2],
-            "customer_id": row[3],
-            "customer_full_name": row[4],
-            "customer_nickname": row[5],
-            "ticket_professional_customer_status": row[6],
-            "ticket_professional_customer_booking_date": row[7],
-            "ticket_professional_customer_family": row[8],
-            "has_products": row[9],
-        }
-        for row in rows
+        {**item, "has_products": bool(item["products"])}
+        for item in items
     ]
 
 
@@ -672,7 +706,7 @@ def add_ticket_professional_customer_product(
 
             if not status_row:
                 raise Exception("ticket_professional_customer_not_found")
-            if status_row[0] != "Assigned":
+            if status_row[0] not in ("Assigned", "Started"):
                 raise Exception(
                     "No se pueden agregar servicios: la atención de esta clienta ya fue finalizada."
                 )
@@ -789,7 +823,7 @@ def aplicar_descuento_producto(
                 raise Exception("ticket_professional_customer_product_not_found")
 
             ticket_id, ticket_professional_id, ticket_professional_customer_id, product_id, status = info_row
-            if status != "Assigned":
+            if status not in ("Assigned", "Started"):
                 raise Exception(
                     "No se puede aplicar el descuento: la atención de esta clienta ya fue finalizada."
                 )
@@ -847,7 +881,7 @@ def remove_ticket_professional_customer_product(
 
             if not status_row:
                 raise Exception("ticket_professional_customer_product_not_found")
-            if status_row[0] != "Assigned":
+            if status_row[0] not in ("Assigned", "Started"):
                 raise Exception(
                     "No se puede eliminar el servicio: la atención de esta clienta ya fue finalizada."
                 )

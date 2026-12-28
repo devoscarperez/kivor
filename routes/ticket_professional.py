@@ -16,6 +16,8 @@ from services.ticket_professional_service import (
     add_ticket_professional_customer_product,
     remove_ticket_professional_customer_product,
     complete_ticket_professional_customer,
+    start_ticket_professional_customer,
+    complete_started_ticket_professional_customer,
     aplicar_descuento_producto,
 )
 
@@ -177,6 +179,36 @@ def patch_ticket_professional_customer_complete(
 ):
     try:
         return complete_ticket_professional_customer(
+            current_user["tenant_schema"], ticket_professional_customer_id
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.patch("/{ticket_professional_id}/customers/{ticket_professional_customer_id}/start")
+def patch_ticket_professional_customer_start(
+    ticket_id: int,
+    ticket_professional_id: int,
+    ticket_professional_customer_id: int,
+    current_user: dict = Depends(verify_token),
+):
+    try:
+        return start_ticket_professional_customer(
+            current_user["tenant_schema"], ticket_professional_customer_id
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.patch("/{ticket_professional_id}/customers/{ticket_professional_customer_id}/complete-started")
+def patch_ticket_professional_customer_complete_started(
+    ticket_id: int,
+    ticket_professional_id: int,
+    ticket_professional_customer_id: int,
+    current_user: dict = Depends(verify_token),
+):
+    try:
+        return complete_started_ticket_professional_customer(
             current_user["tenant_schema"], ticket_professional_customer_id
         )
     except Exception as e:

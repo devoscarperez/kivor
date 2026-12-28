@@ -391,6 +391,165 @@ def complete_ticket_professional_customer(tenant_schema: str, ticket_professiona
     }
 
 
+def list_my_atenciones_today(tenant_schema: str, professional_id: int, today: date) -> list:
+    tenant_schema = _validated_schema(tenant_schema)
+
+    # Sin filtro de estado ni de estado del ticket: la profesional ve
+    # todas sus atenciones del dia, en cualquier estado. El orden deja
+    # primero Assigned/Started (grupo "por atender", por hora
+    # ascendente) y despues todo lo demas (Completed/Unserved/
+    # Canceled/Inactive).
+    rows_query = sql.SQL("""
+        SELECT tpc.id, tpc.ticket_professional_id, tpc.ticket_id, tpc.customer_id,
+               c.customer_full_name, c.customer_nickname,
+               tpc.status, tpc.booking_date, tpc.family,
+               EXISTS (
+                   SELECT 1 FROM {schema}.ticket_professional_customer_product tpcp
+                   WHERE tpcp.ticket_professional_customer_id = tpc.id
+               ) AS has_products
+        FROM {schema}.ticket_professional_customer tpc
+        JOIN {schema}.ticket_professional tp ON tp.id = tpc.ticket_professional_id
+        JOIN {schema}.customer c ON c.customer_id = tpc.customer_id
+        WHERE tp.professional_id = %s
+          AND tpc.booking_date::date = %s
+        ORDER BY CASE WHEN tpc.status IN ('Assigned', 'Started') THEN 0 ELSE 1 END,
+                 tpc.booking_date ASC
+    """).format(schema=sql.Identifier(tenant_schema))
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(rows_query, (professional_id, today))
+            rows = cur.fetchall()
+
+    return [
+        {
+            "ticket_professional_customer_id": row[0],
+            "ticket_professional_id": row[1],
+            "ticket_id": row[2],
+            "customer_id": row[3],
+            "customer_full_name": row[4],
+            "customer_nickname": row[5],
+            "ticket_professional_customer_status": row[6],
+            "ticket_professional_customer_booking_date": row[7],
+            "ticket_professional_customer_family": row[8],
+            "has_products": row[9],
+        }
+        for row in rows
+    ]
+
+
+def start_ticket_professional_customer(tenant_schema: str, ticket_professional_customer_id: int) -> dict:
+    tenant_schema = _validated_schema(tenant_schema)
+
+    query = sql.SQL("""
+        UPDATE {schema}.ticket_professional_customer
+        SET status = 'Started',
+            changed_at = NOW(),
+            updated_at = NOW()
+        WHERE id = %s AND status = 'Assigned'
+        RETURNING id, customer_id, status, booking_date
+    """).format(schema=sql.Identifier(tenant_schema))
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, (ticket_professional_customer_id,))
+            row = cur.fetchone()
+        conn.commit()
+
+    if not row:
+        raise Exception(
+            "No se pudo iniciar la atención: la clienta no existe o ya no está en estado Asignado."
+        )
+
+    return {
+        "ticket_professional_customer_id": row[0],
+        "customer_id": row[1],
+        "ticket_professional_customer_status": row[2],
+        "ticket_professional_customer_booking_date": row[3],
+    }
+
+
+def complete_started_ticket_professional_customer(tenant_schema: str, ticket_professional_customer_id: int) -> dict:
+    tenant_schema = _validated_schema(tenant_schema)
+
+    # A diferencia de complete_ticket_professional_customer (usada por
+    # servicios-profesional.html, que parte desde Assigned y permite
+    # finalizar sin servicios pasando a Unserved), esta transicion
+    # parte desde Started y bloquea -no redirige- si no hay servicios.
+    status_query = sql.SQL("""
+        SELECT status, EXISTS (
+            SELECT 1 FROM {schema}.ticket_professional_customer_product tpcp
+            WHERE tpcp.ticket_professional_customer_id = %s
+        )
+        FROM {schema}.ticket_professional_customer
+        WHERE id = %s
+    """).format(schema=sql.Identifier(tenant_schema))
+
+    query = sql.SQL("""
+        UPDATE {schema}.ticket_professional_customer
+        SET status = 'Completed',
+            changed_at = NOW(),
+            updated_at = NOW()
+        WHERE id = %s AND status = 'Started'
+        RETURNING id, customer_id, status, booking_date, ticket_id
+    """).format(schema=sql.Identifier(tenant_schema))
+
+    complete_ticket_query = sql.SQL("""
+        UPDATE {schema}.ticket t
+        SET status = 'Completed',
+            status_changed_at = NOW(),
+            updated_at = NOW()
+        WHERE t.id = %s
+          AND t.status = 'Started'
+          AND EXISTS (
+              SELECT 1 FROM {schema}.ticket_professional tp WHERE tp.ticket_id = t.id
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM {schema}.ticket_professional tp
+              WHERE tp.ticket_id = t.id
+                AND NOT EXISTS (
+                    SELECT 1 FROM {schema}.ticket_professional_customer tpc
+                    WHERE tpc.ticket_professional_id = tp.id AND tpc.status IN ('Completed', 'Unserved')
+                )
+          )
+    """).format(schema=sql.Identifier(tenant_schema))
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(status_query, (ticket_professional_customer_id, ticket_professional_customer_id))
+            status_row = cur.fetchone()
+
+            if not status_row:
+                raise Exception("ticket_professional_customer_not_found")
+            if status_row[0] != "Started":
+                raise Exception(
+                    "No se puede completar: la atención de esta clienta no está en estado Iniciado."
+                )
+            if not status_row[1]:
+                raise Exception(
+                    "No se puede completar la atención sin servicios registrados."
+                )
+
+            cur.execute(query, (ticket_professional_customer_id,))
+            row = cur.fetchone()
+
+            if row:
+                cur.execute(complete_ticket_query, (row[4],))
+        conn.commit()
+
+    if not row:
+        raise Exception(
+            "No se pudo completar la atención: la clienta no existe o ya no está en estado Iniciado."
+        )
+
+    return {
+        "ticket_professional_customer_id": row[0],
+        "customer_id": row[1],
+        "ticket_professional_customer_status": row[2],
+        "ticket_professional_customer_booking_date": row[3],
+    }
+
+
 def list_my_agenda_today(tenant_schema: str, professional_id: int, today: date) -> list:
     tenant_schema = _validated_schema(tenant_schema)
 

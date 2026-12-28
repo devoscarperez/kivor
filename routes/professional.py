@@ -2,6 +2,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException, Depends, Query
 
+from core.db import today_chile
 from core.security import verify_token
 from services.professional_service import search_professionals, get_professional_id_by_person
 from services.ticket_professional_service import list_my_agenda_today, list_my_atenciones_today
@@ -30,7 +31,7 @@ def get_my_agenda_hoy(
         if not professional_id:
             raise Exception("El usuario actual no tiene una profesional asociada.")
 
-        return list_my_agenda_today(current_user["tenant_schema"], professional_id, agenda_date or date.today())
+        return list_my_agenda_today(current_user["tenant_schema"], professional_id, agenda_date or today_chile())
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -44,6 +45,6 @@ def get_my_atenciones_hoy(
         if not professional_id:
             raise Exception("El usuario actual no tiene una profesional asociada.")
 
-        return list_my_atenciones_today(current_user["tenant_schema"], professional_id, date.today())
+        return list_my_atenciones_today(current_user["tenant_schema"], professional_id, today_chile())
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))

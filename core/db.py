@@ -1,6 +1,20 @@
 import os
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
 import psycopg
 from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
+
+CHILE_TZ = ZoneInfo("America/Santiago")
+
+
+def today_chile() -> date:
+    # date.today() usa el reloj del servidor (UTC en Render), que
+    # adelanta hasta 3 horas respecto a Chile -cruza la medianoche
+    # antes que Santiago y hace que "hoy" filtre el dia equivocado
+    # durante esa ventana. Esto calcula "hoy" con la hora de Chile
+    # explicita, sin depender de en que timezone corra el proceso.
+    return datetime.now(CHILE_TZ).date()
 
 
 def get_connection():

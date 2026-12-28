@@ -3,6 +3,7 @@ from datetime import date, datetime
 from fastapi import APIRouter, HTTPException, Depends, Query, Response
 from pydantic import BaseModel, Field
 
+from core.db import today_chile
 from core.security import verify_token
 from services.ticket_service import (
     create_ticket, list_tickets, set_ticket_customer, get_ticket, set_ticket_booking_date,
@@ -50,7 +51,7 @@ def get_tickets(
     date_field: str = Query(default="created"),
     current_user: dict = Depends(verify_token),
 ):
-    today = date.today()
+    today = today_chile()
 
     try:
         return list_tickets(
